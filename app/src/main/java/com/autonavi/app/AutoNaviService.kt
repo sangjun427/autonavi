@@ -57,6 +57,7 @@ class AutoNaviService : AccessibilityService() {
 
         p.lastPackage = pkg
         p.lastDump = texts.joinToString("\n").take(4000)
+        ScreenLog.add(this, p.lastDump)
 
         val addr = AddressExtractor.extract(texts) ?: return
         val now = System.currentTimeMillis()

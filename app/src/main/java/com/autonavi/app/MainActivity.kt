@@ -272,6 +272,17 @@ class MainActivity : Activity() {
             dump.text = "앱: ${p.lastPackage}\n인식한 주소: ${p.lastAddress}\n\n${p.lastDump}"
         })
         etc.addView(dump.apply { setPadding(0, dp(10), 0, 0) })
+        etc.addView(space(8))
+        etc.addView(secondaryButton("배달앱 화면 기록 복사 (${ScreenLog.count(this)}개)") {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("screens", ScreenLog.export(this)))
+            Toast.makeText(this, "복사했어요. 채팅에 붙여넣기 하세요", Toast.LENGTH_SHORT).show()
+        })
+        etc.addView(tv("화면 기록 지우기", 13f, RED, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+            setOnClickListener { ScreenLog.clear(this@MainActivity); showTab(2) }
+        })
         etc.addView(tv("키 해시 (카카오 개발자 사이트 등록용)", 12f, SUB).apply { setPadding(0, dp(12), 0, dp(4)) })
         etc.addView(tv(try { Utility.getKeyHash(this) } catch (e: Exception) { "-" }, 12f, TEXT).apply { setTextIsSelectable(true) })
     }
