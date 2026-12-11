@@ -10,7 +10,7 @@ object KakaoGeocoder {
     data class Point(val lat: Double, val lng: Double)
 
     fun geocode(restKey: String, query: String): Point? =
-        search("address", restKey, query) ?: search("keyword", restKey, query)
+        search("address", restKey, query)
 
     private fun search(type: String, restKey: String, query: String): Point? = try {
         val url = URL(
