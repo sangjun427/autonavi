@@ -30,7 +30,6 @@ class AutoNaviService : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         val p = Prefs(this)
-        if (!p.enabled) return
         val pkg = e.packageName?.toString() ?: return
         if (!pkg.contains(p.packageFilter, ignoreCase = true)) return
 
@@ -70,7 +69,8 @@ class AutoNaviService : AccessibilityService() {
         recent[addr] = now
         armedUntil = 0
         p.lastAddress = addr
-        startNavi(addr)
+        History.add(this, addr)
+        if (p.enabled) startNavi(addr)
     }
 
     private fun startNavi(addr: String) {
