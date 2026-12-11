@@ -11,8 +11,8 @@ import java.util.Locale
  * 통화 중 길안내 대신 읽어주기.
  * 카카오내비/티맵이 통화 중 음소거되면, 내비 화면 글자를 읽어 통화 소리로 들려줌.
  *  - 회전 안내: 500/300/100m, 곧
- *  - 단속카메라: 400m 이내 진입 시 종류 + 제한속도
- *  - 카메라 근처 과속: 경고음 + "속도를 줄이세요"
+ *  - 후면 단속카메라만: 400m·100m 전 경고음 3번, 과속 시 빠른 경고음 (말 없음)
+ *  - 후면 구간에서는 길안내 음성 멈춤
  */
 class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
 
@@ -31,6 +31,10 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
     private var camDist = Int.MAX_VALUE
     private var camSpoken = false
     private var lastOverWarn = 0L
+    private var cam100 = false
+    private var rearUntil = 0L
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 100)
 
     companion object {
         private val DIST = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(km|m)(?![a-zA-Z])")
@@ -81,39 +85,44 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
         val step = STEPS.firstOrNull { d <= it } ?: return
         if (step in spoken) return
         spoken.addAll(STEPS.filter { it >= step })
+        if (System.currentTimeMillis() < rearUntil) return   // 후면 경고 중엔 길안내 말 안 함
         speak(if (step == 30) "곧 $action" else "${step}미터 앞 $action")
     }
 
+    /** 후면 단속카메라만 경고 (경고음만, 말 안 함) */
     private fun handleCamera(t: String, speed: Int?) {
         val r = REMAIN.find(t) ?: return
         val d = meters(r.groupValues[1], r.groupValues[2])
         val limit = LIMIT.find(t)?.groupValues?.get(1)?.toIntOrNull()
-        val type = t.substringBefore(",").trim().ifBlank { "단속카메라" }
+        val type = t.substringBefore(",").trim()
         val key = "$type/$limit"
         if (key != camKey || d > camDist + 100) {
-            camKey = key; camSpoken = false
+            camKey = key; camSpoken = false; cam100 = false
+            ScreenLog.add(ctx, "[카메라] $t")   // 후면 표기 확인용
         }
         camDist = d
-        if (!camSpoken && d <= 400) {
-            camSpoken = true
-            beep()
-            speak(if (limit != null) "$type, 제한속도 $limit" else type)
-        }
+        if (!t.contains("후면")) return
+
         val now = System.currentTimeMillis()
-        if (limit != null && speed != null && speed > limit && now - lastOverWarn > 4000) {
+        if (d <= 400) rearUntil = now + 6000   // 후면 구간: 길안내 음성 멈춤
+        if (!camSpoken && d <= 400) { camSpoken = true; beeps(3) }
+        if (!cam100 && d <= 100) { cam100 = true; beeps(3) }
+        if (d <= 400 && limit != null && speed != null && speed > limit && now - lastOverWarn > 1500) {
             lastOverWarn = now
-            beep(); beep()
-            speak("과속, 속도를 줄이세요")
+            beeps(2, fast = true)
         }
     }
 
-    private fun beep() = try {
-        ToneGenerator(AudioManager.STREAM_VOICE_CALL, 90).startTone(ToneGenerator.TONE_PROP_BEEP2, 250)
-    } catch (e: Exception) { false }
+    private fun beeps(n: Int, fast: Boolean = false) {
+        val gap = if (fast) 180L else 300L
+        for (i in 0 until n) handler.postDelayed({
+            try { tone.startTone(if (fast) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP, (gap - 60).toInt()) } catch (e: Exception) {}
+        }, i * gap)
+    }
 
     private fun speak(text: String) {
         if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, System.nanoTime().toString())
     }
 
-    fun shutdown() = try { tts.shutdown() } catch (e: Exception) {}
+    fun shutdown() = try { tts.shutdown(); tone.release() } catch (e: Exception) {}
 }

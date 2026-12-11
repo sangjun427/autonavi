@@ -11,8 +11,8 @@ android {
         applicationId = "com.sangjun.deliverynavi"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "3.2"
+        versionCode = 13
+        versionName = "3.3"
     }
     // 고정 서명키: 업데이트 설치가 되고, 카카오 키 해시도 바뀌지 않음
     signingConfigs {
