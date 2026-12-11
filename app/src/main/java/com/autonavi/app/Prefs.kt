@@ -56,6 +56,11 @@ class Prefs(context: Context) {
         get() = sp.getString("destLng", "")!!
         set(v) = sp.edit().putString("destLng", v).apply()
 
+    /** 통화 중 내비 안내 대신 읽어주기 */
+    var callGuide: Boolean
+        get() = sp.getBoolean("callGuide", true)
+        set(v) = sp.edit().putBoolean("callGuide", v).apply()
+
     // 디버그용: 마지막으로 읽은 화면
     var lastPackage: String
         get() = sp.getString("lastPkg", "")!!

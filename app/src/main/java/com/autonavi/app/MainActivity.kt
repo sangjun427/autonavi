@@ -229,6 +229,9 @@ class MainActivity : Activity() {
         act.addView(settingRow("도착하면 배달앱으로 복귀", "내비에 도착 안내가 뜨면 쿠팡 화면으로 돌아가요", p.returnOnArrive) {
             p.returnOnArrive = it
         })
+        act.addView(settingRow("통화 중 길안내 읽어주기", "내비가 통화 중 무음이 되면 회전·단속카메라·과속 경고를 대신 말해줘요", p.callGuide) {
+            p.callGuide = it
+        })
         act.addView(space(10))
         act.addView(secondaryButton(locationLabel()) { requestLocation() })
         act.addView(tv("GPS 도착 감지는 카카오 REST 키가 있어야 동작해요", 12f, SUB).apply { setPadding(0, dp(6), 0, 0) })

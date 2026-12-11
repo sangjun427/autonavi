@@ -21,6 +21,9 @@ class AutoNaviService : AccessibilityService() {
     private val io = Executors.newSingleThreadExecutor()
     private var scanPending = false
     private var arrivePending = false
+    private var callPending = false
+    private var guide: CallGuide? = null
+    private var lastCallLog = 0L
     private val handled = mutableMapOf<String, Long>()   // "주문번호-단계" → 시각
 
     companion object {
@@ -38,6 +41,15 @@ class AutoNaviService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         val p = Prefs(this)
         val pkg = e.packageName?.toString() ?: return
+
+        // 내비 화면: 통화 중이면 안내를 대신 읽어줌
+        if (pkg in NAVI_PKGS && p.callGuide && !callPending) {
+            val g = guide
+            if (g != null && g.inCall()) {
+                callPending = true
+                handler.postDelayed({ callPending = false; readNaviForCall() }, 700)
+            }
+        }
 
         // 내비 화면: 도착 문구가 보이면 배달앱으로 복귀 (GPS 감지의 보조)
         if (pkg in NAVI_PKGS) {
@@ -121,6 +133,29 @@ class AutoNaviService : AccessibilityService() {
         }
     }
 
+    /** 통화 중: 내비 창(앞에 없어도) 글자를 읽어 CallGuide로 전달 */
+    private fun readNaviForCall() {
+        val g = guide ?: return
+        if (!g.inCall()) return
+        val root = naviRoot() ?: return
+        val texts = mutableListOf<String>()
+        collect(root, texts)
+        if (texts.isEmpty()) return
+        g.onNaviScreen(texts.map { it.trim() })
+        val now = System.currentTimeMillis()
+        if (now - lastCallLog > 15_000) {
+            lastCallLog = now
+            ScreenLog.add(this, "[통화중 내비 ${root.packageName}] " + texts.joinToString(" | ").take(1500))
+        }
+    }
+
+    private fun naviRoot(): AccessibilityNodeInfo? {
+        rootInActiveWindow?.let { if (it.packageName?.toString() in NAVI_PKGS) return it }
+        return try {
+            windows.mapNotNull { it.root }.firstOrNull { it.packageName?.toString() in NAVI_PKGS }
+        } catch (e: Exception) { null }
+    }
+
     private fun checkArrival() {
         val p = Prefs(this)
         if (System.currentTimeMillis() >= p.naviActiveUntil) return
@@ -165,9 +200,11 @@ class AutoNaviService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        guide = CallGuide(this)
     }
 
     override fun onDestroy() {
+        guide?.shutdown(); guide = null
         if (instance === this) instance = null
         super.onDestroy()
     }
