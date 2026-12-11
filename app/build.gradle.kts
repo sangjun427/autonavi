@@ -8,11 +8,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.autonavi.app"
+        applicationId = "com.sangjun.deliverynavi"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     // 고정 서명키: 업데이트 설치가 되고, 카카오 키 해시도 바뀌지 않음
     signingConfigs {

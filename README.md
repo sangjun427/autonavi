@@ -13,7 +13,7 @@
 - https://developers.kakao.com → 애플리케이션 추가
 - **REST API 키**: 주소를 좌표로 바꿔서 정확히 길안내 (없으면 주소 검색 화면으로 열림)
 - **네이티브 앱 키**: 카카오내비 쓸 때 필요
-  - 플랫폼 → Android 등록: 패키지명 `com.autonavi.app` + 앱 화면 아래쪽 **키 해시**
+  - 플랫폼 → Android 등록: 패키지명 `com.sangjun.deliverynavi` + 앱 화면 아래쪽 **키 해시**
   - 카카오내비 API 사용 설정 켜기
 
 ## 동작 방식
