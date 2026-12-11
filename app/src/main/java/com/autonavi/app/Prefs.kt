@@ -48,6 +48,14 @@ class Prefs(context: Context) {
         get() = sp.getLong("naviUntil", 0L)
         set(v) = sp.edit().putLong("naviUntil", v).apply()
 
+    var destLat: String
+        get() = sp.getString("destLat", "")!!
+        set(v) = sp.edit().putString("destLat", v).apply()
+
+    var destLng: String
+        get() = sp.getString("destLng", "")!!
+        set(v) = sp.edit().putString("destLng", v).apply()
+
     // 디버그용: 마지막으로 읽은 화면
     var lastPackage: String
         get() = sp.getString("lastPkg", "")!!

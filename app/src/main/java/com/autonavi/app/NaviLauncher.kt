@@ -17,6 +17,9 @@ object NaviLauncher {
 
     /** 좌표가 있을 때 (정확한 길안내) */
     fun launch(ctx: Context, app: String, name: String, lat: Double, lng: Double): Boolean =
+        launchRoute(ctx, app, name, lat, lng).also { if (it) ArrivalService.start(ctx, lat, lng) }
+
+    private fun launchRoute(ctx: Context, app: String, name: String, lat: Double, lng: Double): Boolean =
         when (app) {
             "kakaonavi" -> launchKakaoNavi(ctx, name, lat, lng)
                 || open(ctx, "kakaomap://route?ep=$lat,$lng&by=CAR")

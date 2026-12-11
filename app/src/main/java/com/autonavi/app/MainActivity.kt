@@ -232,6 +232,9 @@ class MainActivity : Activity() {
         act.addView(settingRow("도착하면 배달앱으로 복귀", "내비에 도착 안내가 뜨면 쿠팡 화면으로 돌아가요", p.returnOnArrive) {
             p.returnOnArrive = it
         })
+        act.addView(space(10))
+        act.addView(secondaryButton(locationLabel()) { requestLocation() })
+        act.addView(tv("GPS 도착 감지는 카카오 REST 키가 있어야 동작해요", 12f, SUB).apply { setPadding(0, dp(6), 0, 0) })
         act.addView(tv("감지할 앱", 13f, SUB).apply { setPadding(0, dp(12), 0, dp(6)) })
         val pkg = field("coupang", p.packageFilter)
         act.addView(pkg)
@@ -310,6 +313,30 @@ class MainActivity : Activity() {
                 else NaviLauncher.launchByText(this, p.naviApp, address)
             }
         }
+    }
+
+    private fun has(perm: String) = checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun locationLabel() = when {
+        !has(android.Manifest.permission.ACCESS_FINE_LOCATION) -> "위치 권한 허용하기 (GPS 도착 감지)"
+        android.os.Build.VERSION.SDK_INT >= 29 && !has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) -> "위치를 '항상 허용'으로 바꾸기"
+        else -> "✓ 위치 권한 허용됨"
+    }
+
+    private fun requestLocation() {
+        if (!has(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
+            val perms = mutableListOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (android.os.Build.VERSION.SDK_INT >= 33) perms.add(android.Manifest.permission.POST_NOTIFICATIONS)
+            requestPermissions(perms.toTypedArray(), 1)
+        } else if (android.os.Build.VERSION.SDK_INT >= 29 && !has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+            Toast.makeText(this, "위치 → '항상 허용'을 선택해 주세요", Toast.LENGTH_LONG).show()
+            requestPermissions(arrayOf(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        showTab(tab)
     }
 
     private fun naviName() = NAVIS.firstOrNull { it.first == p.naviApp }?.second ?: "티맵"

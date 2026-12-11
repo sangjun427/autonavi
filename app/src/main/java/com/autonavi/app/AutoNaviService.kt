@@ -24,6 +24,7 @@ class AutoNaviService : AccessibilityService() {
     private var arrivePending = false
 
     companion object {
+        @Volatile var instance: AutoNaviService? = null
         private val NAVI_PKGS = setOf("com.skt.tmap.ku", "com.locnall.KimGiSa", "net.daum.android.map")
         private val ARRIVE = listOf(
             "목적지에도착", "목적지부근", "목적지주변", "도착했습니다", "도착하였습니다",
@@ -116,16 +117,36 @@ class AutoNaviService : AccessibilityService() {
         val compact = joined.replace(" ", "")
         if (ARRIVE.none { compact.contains(it) }) return
 
-        p.naviActiveUntil = 0
-        val target = p.deliveryPackage.ifBlank { p.lastPackage }
-        val intent = packageManager.getLaunchIntentForPackage(target)
-        if (intent == null) {
-            Toast.makeText(this, "배달앱을 찾을 수 없어요", Toast.LENGTH_SHORT).show()
-            return
+        returnToDelivery("도착 안내 감지")
+    }
+
+    /** 배달앱 화면으로 복귀 (GPS 또는 내비 문구로 도착 판단 시) */
+    fun returnToDelivery(reason: String) {
+        handler.post {
+            val p = Prefs(this)
+            if (p.naviActiveUntil == 0L) return@post   // 이미 복귀함
+            p.naviActiveUntil = 0
+            ArrivalService.stop(this)
+            val target = p.deliveryPackage.ifBlank { p.lastPackage }
+            val intent = packageManager.getLaunchIntentForPackage(target)
+            if (intent == null) {
+                Toast.makeText(this, "배달앱을 찾을 수 없어요", Toast.LENGTH_SHORT).show()
+                return@post
+            }
+            Toast.makeText(this, "$reason! 배달앱으로 돌아갑니다", Toast.LENGTH_SHORT).show()
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            handler.postDelayed({ try { startActivity(intent) } catch (e: Exception) {} }, 1500)
         }
-        Toast.makeText(this, "도착! 배달앱으로 돌아갑니다", Toast.LENGTH_SHORT).show()
-        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-        handler.postDelayed({ try { startActivity(intent) } catch (e: Exception) {} }, 1500)
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
     }
 
     private fun collect(node: AccessibilityNodeInfo?, out: MutableList<String>) {
