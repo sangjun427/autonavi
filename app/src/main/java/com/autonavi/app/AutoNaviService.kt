@@ -22,6 +22,16 @@ class AutoNaviService : AccessibilityService() {
     private var armedUntil = 0L
     private val recent = mutableMapOf<String, Long>()
     private var arrivePending = false
+    private val blockUntil = mutableMapOf<String, Long>()
+    private var stage = ""
+    private var lastPickup: String? = null
+    private var lastDelivery: String? = null
+
+    /** "서울 강남구 X로 1"과 "강남구 X로 1"을 같은 주소로 봄 */
+    private fun same(a: String, b: String): Boolean {
+        val x = a.replace(" ", ""); val y = b.replace(" ", "")
+        return x == y || x.endsWith(y) || y.endsWith(x)
+    }
 
     companion object {
         @Volatile var instance: AutoNaviService? = null
@@ -33,6 +43,7 @@ class AutoNaviService : AccessibilityService() {
         private val TRIGGERS = listOf("수락", "픽업완료", "배달시작", "배차", "출발")
         private const val ARM_MS = 30_000L
         private const val REPEAT_BLOCK_MS = 10 * 60_000L
+        private const val DONE_BLOCK_MS = 3 * 60 * 60_000L
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
@@ -53,8 +64,24 @@ class AutoNaviService : AccessibilityService() {
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             val clicked = (e.text.joinToString(" ") + " " + (e.contentDescription ?: ""))
                 .replace(" ", "")
-            if (TRIGGERS.any { clicked.contains(it) }) {
-                armedUntil = System.currentTimeMillis() + ARM_MS
+            val now = System.currentTimeMillis()
+            when {
+                clicked.contains("픽업완료") -> {
+                    // 픽업지는 끝났으니 잠시 제외 → 다음은 배달지
+                    lastPickup?.let { blockUntil[it] = now + 30 * 60_000L }
+                    stage = "pickup"; armedUntil = now + ARM_MS
+                }
+                clicked.contains("수락") || clicked.contains("배차") -> {
+                    // 이전 배달지는 끝난 것으로 처리 → 다시 안내 안 함
+                    lastDelivery?.let { blockUntil[it] = now + DONE_BLOCK_MS }
+                    stage = "accept"; armedUntil = now + ARM_MS
+                }
+                clicked.contains("완료") -> {
+                    // 배달완료/전달완료
+                    lastDelivery?.let { blockUntil[it] = now + DONE_BLOCK_MS }
+                    stage = "done"; armedUntil = now + ARM_MS
+                }
+                TRIGGERS.any { clicked.contains(it) } -> armedUntil = now + ARM_MS
             }
         }
 
@@ -76,16 +103,23 @@ class AutoNaviService : AccessibilityService() {
         p.lastDump = texts.joinToString("\n").take(4000)
         ScreenLog.add(this, p.lastDump)
 
-        val addr = AddressExtractor.extract(texts) ?: return
         val now = System.currentTimeMillis()
         recent.entries.removeAll { now - it.value > REPEAT_BLOCK_MS }
-        if (recent.containsKey(addr)) return
+        blockUntil.entries.removeAll { now > it.value }
+        // 화면의 주소들 중 끝난 곳/방금 안내한 곳을 빼고 첫 번째
+        val addr = AddressExtractor.extractAll(texts).firstOrNull { a ->
+            !recent.containsKey(a) && blockUntil.keys.none { b -> same(a, b) }
+        } ?: return
 
         val armed = now < armedUntil
         if (!armed && !p.autoOnNewAddress) return
 
         recent[addr] = now
         armedUntil = 0
+        when (stage) {
+            "pickup" -> lastDelivery = addr
+            "accept" -> lastPickup = addr
+        }
         p.lastAddress = addr
         p.deliveryPackage = pkg
         History.add(this, addr)

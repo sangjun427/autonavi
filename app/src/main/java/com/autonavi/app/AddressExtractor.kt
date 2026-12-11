@@ -16,6 +16,17 @@ object AddressExtractor {
         "[가-힣]+(구|군|시)\\s+[가-힣0-9·.]+(로|길|동)\\s*[0-9]+(-[0-9]+)?"
     )
 
+    /** 화면 위에서부터 발견된 주소 전부 (중복 제거, 시/도 포함된 것 우선) */
+    fun extractAll(texts: List<String>): List<String> {
+        val out = LinkedHashSet<String>()
+        for (t in texts) full.findAll(t).forEach { out.add(it.value.trim()) }
+        for (t in texts) short.findAll(t).forEach { m ->
+            val v = m.value.trim()
+            if (out.none { it.endsWith(v) }) out.add(v)
+        }
+        return out.toList()
+    }
+
     /** 화면 위에서부터 처음 발견된 주소 반환 */
     fun extract(texts: List<String>): String? {
         for (t in texts) full.find(t)?.let { return it.value.trim() }
