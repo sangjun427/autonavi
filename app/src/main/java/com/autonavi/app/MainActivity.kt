@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private lateinit var pill: TextView
     private val tabViews = mutableListOf<TextView>()
     private var tab = 0
+    private var builders: List<(LinearLayout) -> Unit> = emptyList()
+    private var tts: android.speech.tts.TextToSpeech? = null
     private val io = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,7 +67,10 @@ class MainActivity : Activity() {
             setBackgroundColor(WHITE)
             setPadding(0, dp(8), 0, dp(10))
         }
-        listOf("⌂\n홈", "☰\n기록", "⚙\n설정").forEachIndexed { i, label ->
+        val labels = if (p.fullMode) listOf("⌂\n홈", "☰\n기록", "⚙\n설정") else listOf("⌂\n홈", "⚙\n설정")
+        builders = if (p.fullMode) listOf(::buildHome, ::buildRecords, ::buildSettings)
+                   else listOf(::buildSimpleHome, ::buildSimpleSettings)
+        labels.forEachIndexed { i, label ->
             val t = tv(label, 13f, SUB, true).apply {
                 gravity = Gravity.CENTER
                 setOnClickListener { showTab(i) }
@@ -85,9 +90,10 @@ class MainActivity : Activity() {
 
     private fun refreshPill() {
         val on = isServiceOn()
-        pill.text = if (!on) "● 꺼짐" else if (p.enabled) "● 대기중" else "● 일시정지"
-        pill.setTextColor(if (on && p.enabled) TEAL else if (on) SUB else RED)
-        pill.background = round(if (on && p.enabled) TEAL_LIGHT else 0xFFF3F4F6.toInt(), 50)
+        val active = if (p.fullMode) p.enabled else p.callGuide
+        pill.text = if (!on) "● 꺼짐" else if (active) "● 대기중" else "● 일시정지"
+        pill.setTextColor(if (on && active) TEAL else if (on) SUB else RED)
+        pill.background = round(if (on && active) TEAL_LIGHT else 0xFFF3F4F6.toInt(), 50)
     }
 
     private fun showTab(i: Int) {
@@ -95,12 +101,88 @@ class MainActivity : Activity() {
         tabViews.forEachIndexed { idx, t -> t.setTextColor(if (idx == i) TEAL else SUB) }
         content.removeAllViews()
         val page = vbox().apply { setPadding(0, dp(4), 0, dp(24)) }
-        when (i) {
-            0 -> buildHome(page)
-            1 -> buildRecords(page)
-            else -> buildSettings(page)
-        }
+        builders[i.coerceIn(0, builders.size - 1)](page)
         content.addView(ScrollView(this).apply { addView(page) })
+    }
+
+    // ───────────── 읽어주기 전용 모드 ─────────────
+    private fun buildSimpleHome(page: LinearLayout) {
+        if (!isServiceOn()) {
+            val warn = card(page)
+            warn.addView(tv("접근성 권한이 꺼져 있어요", 16f, TEXT, true))
+            warn.addView(tv("내비 화면을 읽으려면 켜야 해요.\n설정 → 접근성 → 설치된 앱 → 배달내비", 13f, SUB).apply { setPadding(0, dp(6), 0, dp(14)) })
+            warn.addView(primaryButton("접근성 설정 열기") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        }
+
+        val main = card(page)
+        val row = hbox()
+        val texts = vbox()
+        texts.addView(tv("통화 중 길안내", 17f, TEXT, true))
+        texts.addView(tv("통화 중 내비가 조용해지면 대신 말해줘요", 13f, SUB).apply { setPadding(0, dp(4), 0, 0) })
+        row.addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        row.addView(switchView(p.callGuide) { p.callGuide = it; refreshPill() })
+        main.addView(row)
+
+        val info = card(page)
+        info.addView(tv("이렇게 알려줘요", 16f, TEXT, true))
+        listOf(
+            "🔄  회전 안내" to "500m · 300m · 100m 앞, 그리고 \"곧 좌회전\"",
+            "📷  단속카메라" to "400m 전에 \"삑\" + 카메라 종류와 제한속도",
+            "⚠️  과속 경고" to "카메라 근처에서 제한속도를 넘으면 \"삑삑, 속도를 줄이세요\""
+        ).forEach { (t, d) ->
+            info.addView(tv(t, 15f, TEXT, true).apply { setPadding(0, dp(14), 0, 0) })
+            info.addView(tv(d, 13f, SUB).apply { setPadding(0, dp(3), 0, 0) })
+        }
+        info.addView(tv("카카오내비를 켜고 통화하면 자동으로 동작해요. 통화가 아닐 땐 아무것도 안 해요.", 12f, SUB).apply {
+            setPadding(0, dp(16), 0, dp(12))
+        })
+        info.addView(secondaryButton("음성 미리 듣기") { testVoice() })
+    }
+
+    private fun buildSimpleSettings(page: LinearLayout) {
+        val etc = card(page)
+        etc.addView(tv("권한", 16f, TEXT, true))
+        etc.addView(space(10))
+        etc.addView(secondaryButton("접근성 설정 열기") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+
+        val log = card(page)
+        log.addView(tv("문제 신고용 기록", 16f, TEXT, true))
+        log.addView(tv("안내가 이상하면 복사해서 보내주세요", 13f, SUB).apply { setPadding(0, dp(4), 0, dp(10)) })
+        log.addView(secondaryButton("화면 기록 복사 (${ScreenLog.count(this)}개)") {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("screens", ScreenLog.export(this)))
+            Toast.makeText(this, "복사했어요. 채팅에 붙여넣기 하세요", Toast.LENGTH_SHORT).show()
+        })
+        log.addView(tv("기록 지우기", 13f, RED, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+            setOnClickListener { ScreenLog.clear(this@MainActivity); showTab(1) }
+        })
+
+        page.addView(tv("자동 길찾기 기능 보이기", 12f, SUB).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(28), 0, dp(8))
+            setOnClickListener { p.fullMode = true; recreate() }
+        })
+    }
+
+    private fun testVoice() {
+        val say = { t: android.speech.tts.TextToSpeech -> t.speak("300미터 앞 좌회전. 과속단속 카메라, 제한속도 50", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "test") }
+        val cur = tts
+        if (cur != null) { say(cur); return }
+        var created: android.speech.tts.TextToSpeech? = null
+        created = android.speech.tts.TextToSpeech(this) { status ->
+            if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                created?.language = Locale.KOREAN
+                created?.let { say(it) }
+            }
+        }
+        tts = created
+    }
+
+    override fun onDestroy() {
+        tts?.shutdown()
+        super.onDestroy()
     }
 
     // ───────────── 홈 ─────────────
@@ -288,6 +370,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, 0)
             setOnClickListener { ScreenLog.clear(this@MainActivity); showTab(2) }
+        })
+        etc.addView(tv("읽어주기 전용 모드로 돌아가기", 13f, TEAL, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(4))
+            setOnClickListener { p.fullMode = false; recreate() }
         })
         etc.addView(tv("키 해시 (카카오 개발자 사이트 등록용)", 12f, SUB).apply { setPadding(0, dp(12), 0, dp(4)) })
         etc.addView(tv(try { Utility.getKeyHash(this) } catch (e: Exception) { "-" }, 12f, TEXT).apply { setTextIsSelectable(true) })

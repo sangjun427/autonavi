@@ -61,6 +61,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("callGuide", true)
         set(v) = sp.edit().putBoolean("callGuide", v).apply()
 
+    /** false = 내비 읽어주기 전용 모드 (자동 길찾기 등 숨김) */
+    var fullMode: Boolean
+        get() = sp.getBoolean("fullMode", false)
+        set(v) = sp.edit().putBoolean("fullMode", v).apply()
+
     // 디버그용: 마지막으로 읽은 화면
     var lastPackage: String
         get() = sp.getString("lastPkg", "")!!

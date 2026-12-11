@@ -60,6 +60,7 @@ class AutoNaviService : AccessibilityService() {
             return
         }
 
+        if (!p.fullMode) return   // 읽어주기 전용 모드: 배달앱 주소 감지/자동 길찾기 안 함
         if (!pkg.contains(p.packageFilter, ignoreCase = true)) return
         if (!scanPending) {
             scanPending = true
