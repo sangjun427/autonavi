@@ -77,7 +77,7 @@ class AutoNaviService : AccessibilityService() {
         val p = Prefs(this)
         Toast.makeText(this, "길안내: $addr", Toast.LENGTH_SHORT).show()
         io.execute {
-            val pt = if (p.kakaoRestKey.isNotBlank()) KakaoGeocoder.geocode(p.kakaoRestKey, addr) else null
+            val pt = Locator.locate(this, addr)
             handler.post {
                 if (pt != null) NaviLauncher.launch(this, p.naviApp, addr, pt.lat, pt.lng)
                 else NaviLauncher.launchByText(this, p.naviApp, addr)

@@ -84,11 +84,11 @@ class MainActivity : Activity() {
         button("이 주소로 길안내 테스트") {
             val addr = testAddr.text.toString()
             io.execute {
-                val pt = if (p.kakaoRestKey.isNotBlank()) KakaoGeocoder.geocode(p.kakaoRestKey, addr) else null
+                val pt = Locator.locate(this, addr)
                 runOnUiThread {
                     if (pt != null) NaviLauncher.launch(this, p.naviApp, addr, pt.lat, pt.lng)
                     else {
-                        if (p.kakaoRestKey.isNotBlank()) Toast.makeText(this, "좌표 변환 실패 → 검색으로 열어요", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "좌표 변환 실패 → 검색으로 열어요", Toast.LENGTH_SHORT).show()
                         NaviLauncher.launchByText(this, p.naviApp, addr)
                     }
                 }
