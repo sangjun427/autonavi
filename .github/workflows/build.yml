@@ -1,0 +1,37 @@
+name: APK 빌드
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: APK 만들기
+        run: gradle assembleDebug --no-daemon
+
+      - name: 릴리스에 APK 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk autonavi.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest autonavi.apk \
+            --title "오토네비 최신 버전 (${GITHUB_SHA::7})" \
+            --notes "폰에서 autonavi.apk 를 눌러 다운로드 후 설치하세요."

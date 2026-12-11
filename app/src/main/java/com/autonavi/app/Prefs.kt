@@ -1,0 +1,48 @@
+package com.autonavi.app
+
+import android.content.Context
+
+/** 설정값 저장 */
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("autonavi", Context.MODE_PRIVATE)
+
+    var enabled: Boolean
+        get() = sp.getBoolean("enabled", true)
+        set(v) = sp.edit().putBoolean("enabled", v).apply()
+
+    /** tmap / kakaonavi / kakaomap */
+    var naviApp: String
+        get() = sp.getString("navi", "tmap")!!
+        set(v) = sp.edit().putString("navi", v).apply()
+
+    /** true면 '수락/픽업완료' 안 눌러도 새 주소가 뜨면 바로 안내 */
+    var autoOnNewAddress: Boolean
+        get() = sp.getBoolean("autoNew", false)
+        set(v) = sp.edit().putBoolean("autoNew", v).apply()
+
+    /** 감지할 앱 패키지 이름에 포함된 글자 */
+    var packageFilter: String
+        get() = sp.getString("pkg", "coupang")!!
+        set(v) = sp.edit().putString("pkg", v).apply()
+
+    var kakaoRestKey: String
+        get() = sp.getString("rest", "")!!
+        set(v) = sp.edit().putString("rest", v).apply()
+
+    var kakaoNativeKey: String
+        get() = sp.getString("native", "")!!
+        set(v) = sp.edit().putString("native", v).apply()
+
+    // 디버그용: 마지막으로 읽은 화면
+    var lastPackage: String
+        get() = sp.getString("lastPkg", "")!!
+        set(v) = sp.edit().putString("lastPkg", v).apply()
+
+    var lastDump: String
+        get() = sp.getString("lastDump", "")!!
+        set(v) = sp.edit().putString("lastDump", v).apply()
+
+    var lastAddress: String
+        get() = sp.getString("lastAddr", "")!!
+        set(v) = sp.edit().putString("lastAddr", v).apply()
+}

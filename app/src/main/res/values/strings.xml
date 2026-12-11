@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">오토네비</string>
+    <string name="accessibility_description">배달 앱 화면에서 주소를 읽어 선택한 내비(티맵/카카오내비/카카오맵)로 자동 길안내합니다. 화면 내용은 기기 밖으로 전송되지 않으며, 주소만 좌표 변환을 위해 카카오 API로 전송됩니다.</string>
+</resources>
