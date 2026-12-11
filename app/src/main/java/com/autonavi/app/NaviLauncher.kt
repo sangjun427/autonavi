@@ -22,14 +22,18 @@ object NaviLauncher {
                 || open(ctx, "kakaomap://route?ep=$lat,$lng&by=CAR")
             "kakaomap" -> open(ctx, "kakaomap://route?ep=$lat,$lng&by=CAR")
             else -> open(ctx, "tmap://route?goalname=${enc(name)}&goalx=$lng&goaly=$lat")
-        }.also { if (!it) toast(ctx, "내비 앱을 열 수 없어요. 설치 여부를 확인하세요.") }
+        }.also { markActive(ctx, it); if (!it) toast(ctx, "내비 앱을 열 수 없어요. 설치 여부를 확인하세요.") }
 
     /** 카카오 REST 키가 없을 때: 주소 글자로 검색 화면 열기 */
     fun launchByText(ctx: Context, app: String, address: String): Boolean =
         when (app) {
             "tmap" -> open(ctx, "tmap://search?name=${enc(address)}")
             else -> open(ctx, "kakaomap://search?q=${enc(address)}")
-        }.also { if (!it) toast(ctx, "내비 앱을 열 수 없어요.") }
+        }.also { markActive(ctx, it); if (!it) toast(ctx, "내비 앱을 열 수 없어요.") }
+
+    private fun markActive(ctx: Context, ok: Boolean) {
+        if (ok) Prefs(ctx).naviActiveUntil = System.currentTimeMillis() + 3 * 60 * 60_000L
+    }
 
     private fun launchKakaoNavi(ctx: Context, name: String, lat: Double, lng: Double): Boolean = try {
         if (Prefs(ctx).kakaoNativeKey.isBlank() || !NaviClient.instance.isKakaoNaviInstalled(ctx)) false

@@ -21,8 +21,14 @@ class AutoNaviService : AccessibilityService() {
     private var scanPending = false
     private var armedUntil = 0L
     private val recent = mutableMapOf<String, Long>()
+    private var arrivePending = false
 
     companion object {
+        private val NAVI_PKGS = setOf("com.skt.tmap.ku", "com.locnall.KimGiSa", "net.daum.android.map")
+        private val ARRIVE = listOf(
+            "목적지에도착", "목적지부근", "목적지주변", "도착했습니다", "도착하였습니다",
+            "경로안내를종료", "안내를종료", "길안내를종료"
+        )
         private val TRIGGERS = listOf("수락", "픽업완료", "배달시작", "배차", "출발")
         private const val ARM_MS = 30_000L
         private const val REPEAT_BLOCK_MS = 10 * 60_000L
@@ -31,6 +37,16 @@ class AutoNaviService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         val p = Prefs(this)
         val pkg = e.packageName?.toString() ?: return
+
+        // 내비 화면: 도착 문구가 보이면 배달앱으로 복귀
+        if (pkg in NAVI_PKGS) {
+            if (p.returnOnArrive && System.currentTimeMillis() < p.naviActiveUntil && !arrivePending) {
+                arrivePending = true
+                handler.postDelayed({ arrivePending = false; checkArrival() }, 1000)
+            }
+            return
+        }
+
         if (!pkg.contains(p.packageFilter, ignoreCase = true)) return
 
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
@@ -70,6 +86,7 @@ class AutoNaviService : AccessibilityService() {
         recent[addr] = now
         armedUntil = 0
         p.lastAddress = addr
+        p.deliveryPackage = pkg
         History.add(this, addr)
         if (p.enabled) startNavi(addr)
     }
@@ -84,6 +101,31 @@ class AutoNaviService : AccessibilityService() {
                 else NaviLauncher.launchByText(this, p.naviApp, addr)
             }
         }
+    }
+
+    private fun checkArrival() {
+        val p = Prefs(this)
+        if (System.currentTimeMillis() >= p.naviActiveUntil) return
+        val root = rootInActiveWindow ?: return
+        val pkg = root.packageName?.toString() ?: return
+        if (pkg !in NAVI_PKGS) return
+        val texts = mutableListOf<String>()
+        collect(root, texts)
+        val joined = texts.joinToString(" ")
+        if (joined.contains("도착")) ScreenLog.add(this, "[내비 $pkg] " + joined.take(2000))
+        val compact = joined.replace(" ", "")
+        if (ARRIVE.none { compact.contains(it) }) return
+
+        p.naviActiveUntil = 0
+        val target = p.deliveryPackage.ifBlank { p.lastPackage }
+        val intent = packageManager.getLaunchIntentForPackage(target)
+        if (intent == null) {
+            Toast.makeText(this, "배달앱을 찾을 수 없어요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, "도착! 배달앱으로 돌아갑니다", Toast.LENGTH_SHORT).show()
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        handler.postDelayed({ try { startActivity(intent) } catch (e: Exception) {} }, 1500)
     }
 
     private fun collect(node: AccessibilityNodeInfo?, out: MutableList<String>) {

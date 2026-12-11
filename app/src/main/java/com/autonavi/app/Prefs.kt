@@ -33,6 +33,21 @@ class Prefs(context: Context) {
         get() = sp.getString("native", "")!!
         set(v) = sp.edit().putString("native", v).apply()
 
+    /** 내비 도착 시 배달앱으로 자동 복귀 */
+    var returnOnArrive: Boolean
+        get() = sp.getBoolean("returnOnArrive", true)
+        set(v) = sp.edit().putBoolean("returnOnArrive", v).apply()
+
+    /** 주소를 감지한 배달앱 패키지 (복귀 대상) */
+    var deliveryPackage: String
+        get() = sp.getString("deliveryPkg", "")!!
+        set(v) = sp.edit().putString("deliveryPkg", v).apply()
+
+    /** 이 시각까지 내비 안내 중으로 간주 */
+    var naviActiveUntil: Long
+        get() = sp.getLong("naviUntil", 0L)
+        set(v) = sp.edit().putLong("naviUntil", v).apply()
+
     // 디버그용: 마지막으로 읽은 화면
     var lastPackage: String
         get() = sp.getString("lastPkg", "")!!

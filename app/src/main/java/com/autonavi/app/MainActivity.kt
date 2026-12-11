@@ -229,6 +229,9 @@ class MainActivity : Activity() {
         act.addView(settingRow("새 주소 뜨면 바로 안내", "끄면 수락·픽업완료를 누를 때만 안내해요", p.autoOnNewAddress) {
             p.autoOnNewAddress = it
         })
+        act.addView(settingRow("도착하면 배달앱으로 복귀", "내비에 도착 안내가 뜨면 쿠팡 화면으로 돌아가요", p.returnOnArrive) {
+            p.returnOnArrive = it
+        })
         act.addView(tv("감지할 앱", 13f, SUB).apply { setPadding(0, dp(12), 0, dp(6)) })
         val pkg = field("coupang", p.packageFilter)
         act.addView(pkg)
