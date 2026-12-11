@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         info.addView(tv("이렇게 알려줘요", 16f, TEXT, true))
         listOf(
             "🔄  회전 안내" to "500m · 300m · 100m 앞, 그리고 \"곧 좌회전\"",
-            "📷  후면 단속카메라" to "400m·100m 전에 경고음 \"삑삑삑\" (다른 카메라는 안내 안 함)",
+            "📷  후면 단속카메라" to "800m 전 \"후면 단속카메라, 제한속도 50\" 미리 알림\n→ 400m·100m 전 경고음 \"삑삑삑\" (다른 카메라는 안내 안 함)",
             "⚠️  과속 경고" to "후면 카메라 근처에서 제한속도를 넘으면 빠른 경고음\n후면 경고 중에는 길안내 음성 없이 경고음만"
         ).forEach { (t, d) ->
             info.addView(tv(t, 15f, TEXT, true).apply { setPadding(0, dp(14), 0, 0) })
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         })
         info.addView(secondaryButton("음성 미리 듣기") { testVoice() })
         info.addView(space(8))
-        info.addView(secondaryButton("후면 경고음 미리 듣기") { testBeep() })
+        info.addView(secondaryButton("후면 알림 미리 듣기") { testBeep() })
     }
 
     private fun buildSimpleSettings(page: LinearLayout) {
@@ -183,11 +183,14 @@ class MainActivity : Activity() {
     }
 
     private fun testBeep() {
+        val cur = tts
+        if (cur != null) cur.speak("후면 단속카메라, 제한속도 50", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "rear")
+        else testVoice()
         val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 100)
         val h = android.os.Handler(android.os.Looper.getMainLooper())
-        for (i in 0 until 3) h.postDelayed({ tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 240) }, i * 300L)
-        for (i in 0 until 2) h.postDelayed({ tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 120) }, 1400L + i * 180L)
-        h.postDelayed({ tg.release() }, 2500)
+        for (i in 0 until 3) h.postDelayed({ tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 240) }, 2600L + i * 300L)
+        for (i in 0 until 2) h.postDelayed({ tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 120) }, 4000L + i * 180L)
+        h.postDelayed({ tg.release() }, 5000)
     }
 
     override fun onDestroy() {

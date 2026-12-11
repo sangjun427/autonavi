@@ -11,7 +11,7 @@ import java.util.Locale
  * 통화 중 길안내 대신 읽어주기.
  * 카카오내비/티맵이 통화 중 음소거되면, 내비 화면 글자를 읽어 통화 소리로 들려줌.
  *  - 회전 안내: 500/300/100m, 곧
- *  - 후면 단속카메라만: 400m·100m 전 경고음 3번, 과속 시 빠른 경고음 (말 없음)
+ *  - 후면 단속카메라만: 800m 전 음성 미리 알림 → 400m·100m 전 경고음 3번, 과속 시 빠른 경고음
  *  - 후면 구간에서는 길안내 음성 멈춤
  */
 class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
@@ -32,6 +32,8 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
     private var camSpoken = false
     private var lastOverWarn = 0L
     private var cam100 = false
+    private var announced = false
+    private var announcedAt = 0L
     private var rearUntil = 0L
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 100)
@@ -97,27 +99,40 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
         val type = t.substringBefore(",").trim()
         val key = "$type/$limit"
         if (key != camKey || d > camDist + 100) {
-            camKey = key; camSpoken = false; cam100 = false
+            camKey = key; camSpoken = false; cam100 = false; announced = false; announcedAt = 0
             ScreenLog.add(ctx, "[카메라] $t")   // 후면 표기 확인용
         }
         camDist = d
         if (!t.contains("후면")) return
 
         val now = System.currentTimeMillis()
+        // 1) 미리 알림 (음성): 800m 이내에서 처음 보이면 한 번
+        if (!announced && d <= 800) {
+            announced = true; announcedAt = now
+            rearUntil = now + 6000
+            tts.stop()   // 길안내 말 끊고 후면 알림 먼저
+            speakNow(if (limit != null) "후면 단속카메라, 제한속도 $limit" else "후면 단속카메라")
+        }
         if (d <= 400) rearUntil = now + 6000   // 후면 구간: 길안내 음성 멈춤
-        if (!camSpoken && d <= 400) { camSpoken = true; beeps(3) }
-        if (!cam100 && d <= 100) { cam100 = true; beeps(3) }
+        // 2) 경고음: 알림 말이 끝난 뒤 울리도록 살짝 늦춤
+        val wait = (2500 - (now - announcedAt)).coerceAtLeast(0)
+        if (!camSpoken && d <= 400) { camSpoken = true; beeps(3, delay = wait) }
+        if (!cam100 && d <= 100) { cam100 = true; beeps(3, delay = wait) }
         if (d <= 400 && limit != null && speed != null && speed > limit && now - lastOverWarn > 1500) {
             lastOverWarn = now
             beeps(2, fast = true)
         }
     }
 
-    private fun beeps(n: Int, fast: Boolean = false) {
+    private fun beeps(n: Int, fast: Boolean = false, delay: Long = 0) {
         val gap = if (fast) 180L else 300L
         for (i in 0 until n) handler.postDelayed({
             try { tone.startTone(if (fast) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP, (gap - 60).toInt()) } catch (e: Exception) {}
-        }, i * gap)
+        }, delay + i * gap)
+    }
+
+    private fun speakNow(text: String) {
+        if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, System.nanoTime().toString())
     }
 
     private fun speak(text: String) {
