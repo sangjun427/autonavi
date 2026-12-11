@@ -138,7 +138,7 @@ class MainActivity : Activity() {
             val fmt = SimpleDateFormat("M월 d일 HH:mm", Locale.KOREA)
             list.forEachIndexed { idx, v ->
                 if (idx > 0) recent.addView(divider())
-                recent.addView(addressRow(fmt.format(Date(v.time)), v.address))
+                recent.addView(addressRow(fmt.format(Date(v.time)) + if (v.label.isNotBlank()) " · ${v.label}" else "", v.address))
             }
         }
     }
@@ -226,9 +226,6 @@ class MainActivity : Activity() {
         // 동작
         val act = card(page)
         act.addView(tv("동작", 16f, TEXT, true))
-        act.addView(settingRow("새 주소 뜨면 바로 안내", "끄면 수락·픽업완료를 누를 때만 안내해요", p.autoOnNewAddress) {
-            p.autoOnNewAddress = it
-        })
         act.addView(settingRow("도착하면 배달앱으로 복귀", "내비에 도착 안내가 뜨면 쿠팡 화면으로 돌아가요", p.returnOnArrive) {
             p.returnOnArrive = it
         })
