@@ -136,9 +136,16 @@ class MainActivity : Activity() {
         info.addView(tv("카카오내비를 켜고 통화하면 자동으로 동작해요. 통화가 아닐 땐 아무것도 안 해요.", 12f, SUB).apply {
             setPadding(0, dp(16), 0, dp(12))
         })
-        info.addView(secondaryButton("음성 미리 듣기") { testVoice() })
-        info.addView(space(8))
-        info.addView(secondaryButton("후면 알림 미리 듣기") { testBeep() })
+        val vol = card(page)
+        vol.addView(tv("음량", 16f, TEXT, true))
+        vol.addView(volumeRow("길안내 음성", p.voiceVolume) { p.voiceVolume = it })
+        vol.addView(volumeRow("후면 경고음", p.beepVolume) { p.beepVolume = it })
+        vol.addView(tv("전체 소리가 작으면 통화 중에 폰 볼륨 버튼(통화 음량)도 올려주세요.", 12f, SUB).apply {
+            setPadding(0, dp(12), 0, dp(12))
+        })
+        vol.addView(secondaryButton("음성 미리 듣기") { testVoice() })
+        vol.addView(space(8))
+        vol.addView(secondaryButton("후면 알림 미리 듣기") { testBeep() })
     }
 
     private fun buildSimpleSettings(page: LinearLayout) {
@@ -168,8 +175,32 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun volumeRow(title: String, value: Int, onChange: (Int) -> Unit): View {
+        val col = vbox().apply { setPadding(0, dp(12), 0, 0) }
+        val head = hbox()
+        head.addView(tv(title, 14f, TEXT, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val pct = tv("$value%", 13f, TEAL, true)
+        head.addView(pct)
+        col.addView(head)
+        col.addView(SeekBar(this).apply {
+            max = 100; progress = value
+            progressTintList = ColorStateList.valueOf(TEAL)
+            thumbTintList = ColorStateList.valueOf(TEAL)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, v: Int, fromUser: Boolean) { pct.text = "$v%"; onChange(v) }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        })
+        return col
+    }
+
+    private fun ttsVol() = Bundle().apply {
+        putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME, p.voiceVolume / 100f)
+    }
+
     private fun testVoice() {
-        val say = { t: android.speech.tts.TextToSpeech -> t.speak("300미터 앞 좌회전", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "test") }
+        val say = { t: android.speech.tts.TextToSpeech -> t.speak("300미터 앞 좌회전", android.speech.tts.TextToSpeech.QUEUE_FLUSH, ttsVol(), "test") }
         val cur = tts
         if (cur != null) { say(cur); return }
         var created: android.speech.tts.TextToSpeech? = null
@@ -184,9 +215,10 @@ class MainActivity : Activity() {
 
     private fun testBeep() {
         val cur = tts
-        if (cur != null) cur.speak("후면 단속카메라, 제한속도 50", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "rear")
+        if (cur != null) cur.speak("후면 단속카메라, 제한속도 50", android.speech.tts.TextToSpeech.QUEUE_FLUSH, ttsVol(), "rear")
         else testVoice()
-        val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 100)
+        if (p.beepVolume == 0) return
+        val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, p.beepVolume)
         val h = android.os.Handler(android.os.Looper.getMainLooper())
         for (i in 0 until 3) h.postDelayed({ tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 240) }, 2600L + i * 300L)
         for (i in 0 until 2) h.postDelayed({ tg.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 120) }, 4000L + i * 180L)

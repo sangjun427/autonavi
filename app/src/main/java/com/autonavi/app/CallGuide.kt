@@ -36,7 +36,7 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
     private var announcedAt = 0L
     private var rearUntil = 0L
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 100)
+
 
     companion object {
         private val DIST = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(km|m)(?![a-zA-Z])")
@@ -126,18 +126,26 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
 
     private fun beeps(n: Int, fast: Boolean = false, delay: Long = 0) {
         val gap = if (fast) 180L else 300L
+        val vol = Prefs(ctx).beepVolume.coerceIn(0, 100)
+        if (vol == 0) return
+        val tone = try { ToneGenerator(AudioManager.STREAM_VOICE_CALL, vol) } catch (e: Exception) { return }
         for (i in 0 until n) handler.postDelayed({
             try { tone.startTone(if (fast) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP, (gap - 60).toInt()) } catch (e: Exception) {}
         }, delay + i * gap)
+        handler.postDelayed({ try { tone.release() } catch (e: Exception) {} }, delay + n * gap + 500)
+    }
+
+    private fun volParams() = android.os.Bundle().apply {
+        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Prefs(ctx).voiceVolume.coerceIn(0, 100) / 100f)
     }
 
     private fun speakNow(text: String) {
-        if (ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, System.nanoTime().toString())
+        if (ready && Prefs(ctx).voiceVolume > 0) tts.speak(text, TextToSpeech.QUEUE_FLUSH, volParams(), System.nanoTime().toString())
     }
 
     private fun speak(text: String) {
-        if (ready) tts.speak(text, TextToSpeech.QUEUE_ADD, null, System.nanoTime().toString())
+        if (ready && Prefs(ctx).voiceVolume > 0) tts.speak(text, TextToSpeech.QUEUE_ADD, volParams(), System.nanoTime().toString())
     }
 
-    fun shutdown() = try { tts.shutdown(); tone.release() } catch (e: Exception) {}
+    fun shutdown() = try { tts.shutdown() } catch (e: Exception) {}
 }

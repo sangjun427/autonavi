@@ -66,6 +66,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("fullMode", false)
         set(v) = sp.edit().putBoolean("fullMode", v).apply()
 
+    /** 음량 0~100 */
+    var voiceVolume: Int
+        get() = sp.getInt("voiceVol", 100)
+        set(v) = sp.edit().putInt("voiceVol", v).apply()
+
+    var beepVolume: Int
+        get() = sp.getInt("beepVol", 100)
+        set(v) = sp.edit().putInt("beepVol", v).apply()
+
     // 디버그용: 마지막으로 읽은 화면
     var lastPackage: String
         get() = sp.getString("lastPkg", "")!!
