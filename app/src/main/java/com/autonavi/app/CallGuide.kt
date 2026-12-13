@@ -42,7 +42,7 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
         private val DIST = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(km|m)(?![a-zA-Z])")
         private val TURN = Regex("좌회전|우회전|유턴|U턴|좌측|우측|진입|진출|출구|회전교차로|분기|고가차도|지하차도")
         private val LIMIT = Regex("제한속도\\s*([0-9]+)")
-        private val REMAIN = Regex("잔여거리\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(km|m)")
+        private val REMAIN = Regex("잔여거리\\s*(-?[0-9]+(?:\\.[0-9]+)?)\\s*(km|m)")
         private val SPEED = Regex("시속\\s*([0-9]+)\\s*km")
         private val STEPS = listOf(30, 100, 300, 500)
     }
@@ -104,6 +104,8 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
         }
         camDist = d
         if (!t.contains("후면")) return
+        // 이미 지나감 (잔여거리 -87m 등) → 경고 끝, 길안내 다시
+        if (d < 0) { rearUntil = 0; camSpoken = true; cam100 = true; return }
 
         val now = System.currentTimeMillis()
         // 1) 미리 알림 (음성): 800m 이내에서 처음 보이면 한 번
