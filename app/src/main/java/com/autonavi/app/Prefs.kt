@@ -66,6 +66,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("fullMode", false)
         set(v) = sp.edit().putBoolean("fullMode", v).apply()
 
+    /** 통화 아닐 때도 후면 카메라 경고음 */
+    var rearAlways: Boolean
+        get() = sp.getBoolean("rearAlways", true)
+        set(v) = sp.edit().putBoolean("rearAlways", v).apply()
+
     /** 음량 0~100 */
     var voiceVolume: Int
         get() = sp.getInt("voiceVol", 100)

@@ -65,9 +65,13 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
         return if (unit == "km") (d * 1000).toInt() else d.toInt()
     }
 
-    fun onNaviScreen(texts: List<String>) {
-        // 1) 회전 안내: 화면에서 처음 나오는 회전 문구 = 다음 회전
-        texts.firstOrNull {
+    private var calling = false
+
+    /** inCall=false 면 후면 경고음만 (카카오내비가 직접 말하고 있으니 음성은 안 냄) */
+    fun onNaviScreen(texts: List<String>, inCall: Boolean = true) {
+        calling = inCall
+        // 1) 회전 안내 (통화 중에만): 화면에서 처음 나오는 회전 문구 = 다음 회전
+        if (inCall) texts.firstOrNull {
             TURN.containsMatchIn(it) && DIST.containsMatchIn(it) && !it.contains("카메라") && !it.contains("잔여")
         }?.let { handleTurn(it) }
 
@@ -110,10 +114,13 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
         val now = System.currentTimeMillis()
         // 1) 미리 알림 (음성): 800m 이내에서 처음 보이면 한 번
         if (!announced && d <= 800) {
-            announced = true; announcedAt = now
+            announced = true
             rearUntil = now + 6000
-            tts.stop()   // 길안내 말 끊고 후면 알림 먼저
-            speakNow(if (limit != null) "후면 단속카메라, 제한속도 $limit" else "후면 단속카메라")
+            if (calling) {   // 통화 중에만 음성 알림 (평소엔 카카오내비 음성과 겹치지 않게 경고음만)
+                announcedAt = now
+                tts.stop()
+                speakNow(if (limit != null) "후면 단속카메라, 제한속도 $limit" else "후면 단속카메라")
+            }
         }
         if (d <= 400) rearUntil = now + 6000   // 후면 구간: 길안내 음성 멈춤
         // 2) 경고음: 알림 말이 끝난 뒤 울리도록 살짝 늦춤
@@ -130,7 +137,9 @@ class CallGuide(private val ctx: Context) : TextToSpeech.OnInitListener {
         val gap = if (fast) 180L else 300L
         val vol = Prefs(ctx).beepVolume.coerceIn(0, 100)
         if (vol == 0) return
-        val tone = try { ToneGenerator(AudioManager.STREAM_VOICE_CALL, vol) } catch (e: Exception) { return }
+        // 통화 중엔 통화 소리로, 평소엔 미디어 소리로 (블루투스 헬멧/이어폰으로 나옴)
+        val stream = if (calling) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC
+        val tone = try { ToneGenerator(stream, vol) } catch (e: Exception) { return }
         for (i in 0 until n) handler.postDelayed({
             try { tone.startTone(if (fast) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP, (gap - 60).toInt()) } catch (e: Exception) {}
         }, delay + i * gap)

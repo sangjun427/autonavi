@@ -122,6 +122,9 @@ class MainActivity : Activity() {
         row.addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         row.addView(switchView(p.callGuide) { p.callGuide = it; refreshPill() })
         main.addView(row)
+        main.addView(settingRow("평소에도 후면 경고음", "통화가 아닐 때도 후면 카메라에서 경고음을 울려요 (카카오내비 음성은 그대로)", p.rearAlways) {
+            p.rearAlways = it
+        })
 
         val info = card(page)
         info.addView(tv("이렇게 알려줘요", 16f, TEXT, true))

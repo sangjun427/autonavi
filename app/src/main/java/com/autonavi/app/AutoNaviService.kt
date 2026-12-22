@@ -43,9 +43,9 @@ class AutoNaviService : AccessibilityService() {
         val pkg = e.packageName?.toString() ?: return
 
         // 내비 화면: 통화 중이면 안내를 대신 읽어줌
-        if (pkg in NAVI_PKGS && p.callGuide && !callPending) {
+        if (pkg in NAVI_PKGS && !callPending) {
             val g = guide
-            if (g != null && g.inCall()) {
+            if (g != null && ((p.callGuide && g.inCall()) || p.rearAlways)) {
                 callPending = true
                 handler.postDelayed({ callPending = false; readNaviForCall() }, 700)
             }
@@ -137,14 +137,16 @@ class AutoNaviService : AccessibilityService() {
     /** 통화 중: 내비 창(앞에 없어도) 글자를 읽어 CallGuide로 전달 */
     private fun readNaviForCall() {
         val g = guide ?: return
-        if (!g.inCall()) return
+        val p = Prefs(this)
+        val inCall = p.callGuide && g.inCall()
+        if (!inCall && !p.rearAlways) return
         val root = naviRoot() ?: return
         val texts = mutableListOf<String>()
         collect(root, texts)
         if (texts.isEmpty()) return
-        g.onNaviScreen(texts.map { it.trim() })
+        g.onNaviScreen(texts.map { it.trim() }, inCall)
         val now = System.currentTimeMillis()
-        if (now - lastCallLog > 15_000) {
+        if (inCall && now - lastCallLog > 15_000) {
             lastCallLog = now
             ScreenLog.add(this, "[통화중 내비 ${root.packageName}] " + texts.joinToString(" | ").take(1500))
         }
